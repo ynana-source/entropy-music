@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Surprise Profile: how predictable is your music taste?</title>
+<meta name="description" content="Rate a few songs and find out whether you like predictable or chaotic music, measured with information theory.">
+<meta property="og:title" content="What's your Surprise Profile?">
+<meta property="og:description" content="Rate songs, get your score from information theory. Do you like predictable or chaotic music?">
+<style>
+  :root {
+    --bg: #0e0f13;
+    --card: #181a21;
+    --card2: #21242d;
+    --text: #f2f2f5;
+    --muted: #9aa0ad;
+    --line: #2d313c;
+    --low: #4cc9f0;    /* predictable */
+    --mid: #b5e48c;    /* sweet spot */
+    --high: #f72585;   /* chaotic */
+    --accent: #ffd166;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 8px 0 12px; letter-spacing: -0.02em; }
+  h2 { font-size: 20px; margin: 0 0 8px; }
+  p { line-height: 1.5; color: var(--muted); margin: 0 0 12px; }
+  .grad { background: linear-gradient(90deg, var(--low), var(--mid), var(--high));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; margin: 14px 0; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 15px 16px;
+    font-size: 17px; font-weight: 650; cursor: pointer; background: var(--accent); color: #1a1a1a;
+    margin-top: 10px; font-family: inherit; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn.secondary { background: var(--card2); color: var(--text); border: 1px solid var(--line); }
+  .btn.small { padding: 10px 12px; font-size: 15px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 6px; }
+  select { width: 100%; padding: 12px; border-radius: 10px; background: var(--card2); color: var(--text);
+    border: 1px solid var(--line); font-size: 16px; font-family: inherit; }
+  .check { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 4px; color: var(--text);
+    font-size: 15px; line-height: 1.4; }
+  .check input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
+  .banner { background: linear-gradient(135deg, #2a1f3d, #1d2b3a); border: 1px solid #3b3f5c; }
+  .banner b { color: var(--accent); }
+  .hidden { display: none !important; }
+
+  /* progress */
+  .progress { height: 6px; background: var(--card2); border-radius: 99px; overflow: hidden; margin: 6px 0 4px; }
+  .progress > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--low), var(--mid), var(--high));
+    transition: width .25s; }
+  .meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+
+  /* song */
+  .song-title { font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
+  .song-artist { color: var(--muted); margin-bottom: 14px; }
+  .embed { width: 100%; height: 152px; border: 0; border-radius: 12px; background: var(--card2); }
+  .embed-missing { height: 152px; border-radius: 12px; background: var(--card2); border: 1px dashed var(--line);
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px;
+    color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+  .scale button { padding: 14px 0; font-size: 18px; font-weight: 700; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card2); color: var(--text); cursor: pointer; font-family: inherit; }
+  .scale button.on { background: var(--accent); color: #1a1a1a; border-color: var(--accent); }
+  .scale-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .toggle button { padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2);
+    color: var(--text); font-size: 15px; cursor: pointer; font-family: inherit; }
+  .toggle button.on { background: #3a3f50; border-color: var(--text); }
+
+  /* results */
+  .profile-name { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0; }
+  .meter { position: relative; height: 16px; border-radius: 99px; margin: 22px 0 8px;
+    background: linear-gradient(90deg, var(--low), var(--mid), var(--high)); }
+  .meter .pin { position: absolute; top: -8px; width: 6px; height: 32px; background: #fff; border-radius: 3px;
+    transform: translateX(-3px); box-shadow: 0 0 0 3px rgba(0,0,0,.5); }
+  .meter-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .stat { background: var(--card2); border-radius: 12px; padding: 12px; }
+  .stat .v { font-size: 22px; font-weight: 750; }
+  .stat .k { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  canvas.chart { width: 100%; height: auto; display: block; background: var(--card2); border-radius: 12px; }
+  #shareImg { width: 100%; border-radius: 12px; display: block; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--text); font-weight: 600; padding: 6px 0; }
+  details p, details li { font-size: 14px; }
+  details ul { color: var(--muted); padding-left: 20px; line-height: 1.5; }
+  code { background: var(--card2); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+  .formula { font-family: "Times New Roman", serif; font-size: 18px; color: var(--text); text-align: center;
+    margin: 10px 0; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #fff; color: #111;
+    padding: 10px 16px; border-radius: 99px; font-size: 14px; font-weight: 600; z-index: 10; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 28px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ======================= INTRO ======================= -->
+<section id="intro">
+  <div id="friendBanner" class="card banner hidden"></div>
+
+  <h1>What's your <span class="grad">Surprise Profile</span>?</h1>
+  <p>Every song has a measurable amount of <b>surprise</b>: how hard it is to predict the next note.
+     Physicists and information theorists measure it in <b>bits</b>. Rate a few songs and find out whether
+     you like music that's <span style="color:var(--low)">predictable</span>,
+     <span style="color:var(--high)">chaotic</span>, or somewhere in the
+     <span style="color:var(--mid)">sweet spot</span>.</p>
+
+  <div class="card">
+    <h2>How it works</h2>
+    <p style="margin:0">1. Play each clip and rate it from 1 to 10.<br>
+       2. Say whether you've heard it before.<br>
+       3. Get your profile and a card to send to friends.<br>
+       It takes about <span id="minutes">5</span> minutes.</p>
+  </div>
+
+  <div class="card">
+    <h2>About you <span style="font-weight:400;color:var(--muted);font-size:14px">(optional)</span></h2>
+    <label for="age">Age</label>
+    <select id="age">
+      <option value="">Prefer not to say</option>
+      <option>Under 14</option><option>14–15</option><option>16–17</option>
+      <option>18–24</option><option>25–39</option><option>40+</option>
+    </select>
+    <label for="training">Musical training</label>
+    <select id="training">
+      <option value="">Prefer not to say</option>
+      <option value="none">None</option>
+      <option value="some">Some (a few years of lessons)</option>
+      <option value="lots">A lot (play regularly / 5+ years)</option>
+    </select>
+    <label for="listen">Music you listen to most</label>
+    <select id="listen">
+      <option value="">Prefer not to say</option>
+      <option>Pop</option><option>K-pop</option><option>Hip-hop / Rap</option><option>R&amp;B</option>
+      <option>Rock / Indie</option><option>Electronic</option><option>Classical</option>
+      <option>Jazz</option><option>Other</option>
+    </select>
+
+    <label class="check" id="consentRow">
+      <input type="checkbox" id="consent">
+      <span>Share my anonymous ratings for a student research project on music and information theory.
+      No names or accounts are collected.</span>
+    </label>
+  </div>
+
+  <button class="btn" id="startBtn">Start rating</button>
+  <p style="font-size:12px;margin-top:10px;text-align:center">Clips play through Spotify. Logged-in Spotify users may hear the full song.</p>
+</section>
+
+<!-- ======================= RATING ======================= -->
+<section id="rate" class="hidden">
+  <div class="meta"><span id="counter">Song 1 of 12</span><span id="skipCount"></span></div>
+  <div class="progress"><div id="bar"></div></div>
+
+  <div class="card">
+    <div class="song-title" id="songTitle"></div>
+    <div class="song-artist" id="songArtist"></div>
+    <div id="embedBox"></div>
+
+    <label>How much do you like it?</label>
+    <div class="scale" id="scale"></div>
+    <div class="scale-ends"><span>1 = not at all</span><span>10 = love it</span></div>
+
+    <label>Have you heard this song before?</label>
+    <div class="toggle" id="heard">
+      <button data-v="yes">Yes</button>
+      <button data-v="no">No</button>
+    </div>
+  </div>
+
+  <button class="btn" id="nextBtn" disabled>Next</button>
+  <div class="row">
+    <button class="btn secondary small" id="backBtn">Back</button>
+    <button class="btn secondary small" id="skipBtn">Skip (can't play)</button>
+  </div>
+  <button class="btn secondary small hidden" id="finishEarlyBtn">See my result now</button>
+</section>
+
+<!-- ======================= RESULTS ======================= -->
+<section id="result" class="hidden">
+  <p style="margin:0">Your Surprise Profile</p>
+  <div class="profile-name" id="profileName"></div>
+  <p id="profileBlurb"></p>
+
+  <div class="card">
+    <div class="meter"><div class="pin" id="pin"></div></div>
+    <div class="meter-ends"><span>Predictable</span><span>Sweet spot</span><span>Chaotic</span></div>
+    <div class="stats">
+      <div class="stat"><div class="v" id="statScore"></div><div class="k">Surprise score (0 = most predictable song, 100 = most chaotic)</div></div>
+      <div class="stat"><div class="v" id="statBits"></div><div class="k">Your favourite level of surprise, in bits per note</div></div>
+      <div class="stat"><div class="v" id="statShape"></div><div class="k" id="statShapeK">Shape of your taste curve</div></div>
+      <div class="stat"><div class="v" id="statBeta"></div><div class="k">Your preferred 1/f exponent β (1 = "pink", like most music)</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Your taste curve</h2>
+    <p style="font-size:14px">Each dot is a song you rated. The line is the best-fit parabola. If it bends down in the middle, you have a sweet spot.</p>
+    <canvas class="chart" id="chart" width="1000" height="640"></canvas>
+  </div>
+
+  <div class="card">
+    <h2>Share your card</h2>
+    <img id="shareImg" alt="Your Surprise Profile card">
+    <div class="row">
+      <button class="btn small" id="shareBtn">Share</button>
+      <button class="btn secondary small" id="saveBtn">Save image</button>
+    </div>
+    <button class="btn secondary small" id="copyBtn">Copy challenge link</button>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>The math behind your score</summary>
+      <p>Each song's melody was turned into a sequence of notes. The score is the
+         <b>conditional Shannon entropy</b> of note-to-note transitions:</p>
+      <div class="formula">H = − Σ<sub>i</sub> p(i) Σ<sub>j</sub> p(j | i) log<sub>2</sub> p(j | i)</div>
+      <p>It's the average number of yes/no questions you'd need to guess the next note when you know the current one.
+         A song that loops one phrase scores low; a song where anything could come next scores high.</p>
+      <p>β comes from the <b>power spectrum</b> of the pitch sequence, S(f) ∝ 1/f<sup>β</sup>.
+         β ≈ 0 is white noise (random), β ≈ 2 is a random walk (drifting, predictable), and
+         Voss &amp; Clarke (Nature, 1975) found music tends to sit near β ≈ 1.</p>
+      <p>Your "favourite surprise" is the peak of a parabola fitted to your ratings (least squares).
+         If your curve doesn't bend down, it's your rating-weighted average instead.</p>
+      <ul>
+        <li>With about a dozen songs this is a rough estimate, not a measurement.</li>
+        <li>Familiar songs are often liked more just because they're familiar. That's why we asked.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Your data</summary>
+      <p id="submitStatus"></p>
+      <button class="btn secondary small" id="downloadBtn">Download my ratings (JSON)</button>
+    </details>
+  </div>
+
+  <button class="btn secondary" id="againBtn">Rate again</button>
+</section>
+
+<footer>A student research project on information theory and music taste.<br>
+Song previews are provided by Spotify. Scores were computed from each song's melody.</footer>
+</main>
+
+<script>
+/* =====================================================================
+   CONFIGURATION — edit this part
+   ===================================================================== */
+const CONFIG = {
+  // Where anonymous results are sent (leave "" to keep everything on the user's phone).
+  // Easiest free option: a Google Apps Script web app that appends rows to a Google Sheet.
+  // The page sends one JSON object per finished session with a POST request.
+  SUBMIT_URL: "",
+
+  // How many songs each visitor rates (picked at random from the catalog). 0 = all of them.
+  SONGS_PER_SESSION: 12,
+
+  // Minimum ratings needed before a result is shown.
+  MIN_RATINGS: 6,
+
+  // Shown on the share card.
+  SITE_NAME: "Surprise Profile",
+};
+
+/* =====================================================================
+   SONG CATALOG — replace these placeholders with your real songs
+   ---------------------------------------------------------------------
+   spotify : the track ID from the Spotify link.
+             open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC  ->  "4uLU6hMCjMI75M1A2tKUQC"
+   entropy : transition entropy in bits from song_entropy.py (results.csv)
+   beta    : the 1/f exponent β from song_entropy.py (use null if the fit was poor)
+   ===================================================================== */
+const SONGS = [
+  { id: "s01", title: "Placeholder Song 1",  artist: "Artist A", spotify: "", entropy: 1.15, beta: 1.85 },
+  { id: "s02", title: "Placeholder Song 2",  artist: "Artist B", spotify: "", entropy: 1.40, beta: 1.70 },
+  { id: "s03", title: "Placeholder Song 3",  artist: "Artist C", spotify: "", entropy: 1.62, beta: 1.55 },
+  { id: "s04", title: "Placeholder Song 4",  artist: "Artist D", spotify: "", entropy: 1.88, beta: 1.40 },
+  { id: "s05", title: "Placeholder Song 5",  artist: "Artist E", spotify: "", entropy: 2.05, beta: 1.25 },
+  { id: "s06", title: "Placeholder Song 6",  artist: "Artist F", spotify: "", entropy: 2.30, beta: 1.10 },
+  { id: "s07", title: "Placeholder Song 7",  artist: "Artist G", spotify: "", entropy: 2.48, beta: 1.00 },
+  { id: "s08", title: "Placeholder Song 8",  artist: "Artist H", spotify: "", entropy: 2.71, beta: 0.92 },
+  { id: "s09", title: "Placeholder Song 9",  artist: "Artist I", spotify: "", entropy: 2.95, beta: 0.80 },
+  { id: "s10", title: "Placeholder Song 10", artist: "Artist J", spotify: "", entropy: 3.20, beta: 0.66 },
+  { id: "s11", title: "Placeholder Song 11", artist: "Artist K", spotify: "", entropy: 3.48, beta: 0.50 },
+  { id: "s12", title: "Placeholder Song 12", artist: "Artist L", spotify: "", entropy: 3.85, beta: 0.30 },
+];
+
+/* =====================================================================
+   Below here is the app. You shouldn't need to edit it.
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const show = (id) => { for (const s of ["intro", "rate", "result"]) $(s).classList.toggle("hidden", s !== id); window.scrollTo(0, 0); };
+
+const E_MIN = Math.min(...SONGS.map(s => s.entropy));
+const E_MAX = Math.max(...SONGS.map(s => s.entropy));
+
+let state = null;
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function sessionId() {
+  return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+}
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ---------- intro ---------- */
+(function initIntro() {
+  const n = CONFIG.SONGS_PER_SESSION > 0 ? Math.min(CONFIG.SONGS_PER_SESSION, SONGS.length) : SONGS.length;
+  $("minutes").textContent = Math.max(2, Math.round(n * 0.4));
+  if (!CONFIG.SUBMIT_URL) $("consentRow").classList.add("hidden");
+
+  // A friend's challenge link: ?p=Profile+Name&s=62
+  const q = new URLSearchParams(location.search);
+  const fp = q.get("p"), fs = q.get("s");
+  if (fp && fs && /^\d{1,3}$/.test(fs)) {
+    $("friendBanner").innerHTML = `Your friend is <b>${esc(fp)}</b> with a surprise score of <b>${esc(fs)}</b>. Can you guess yours?`;
+    $("friendBanner").classList.remove("hidden");
+  }
+})();
+
+$("startBtn").onclick = () => {
+  const n = CONFIG.SONGS_PER_SESSION > 0 ? Math.min(CONFIG.SONGS_PER_SESSION, SONGS.length) : SONGS.length;
+  state = {
+    session: sessionId(),
+    started: new Date().toISOString(),
+    order: shuffle(SONGS.slice()).slice(0, n),
+    i: 0,
+    answers: {},   // songId -> {rating, heard, skipped}
+    about: { age: $("age").value, training: $("training").value, listen: $("listen").value },
+    consent: $("consent").checked,
+  };
+  renderSong(); show("rate");
+};
+
+/* ---------- rating ---------- */
+(function buildScale() {
+  for (let v = 1; v <= 10; v++) {
+    const b = document.createElement("button"); b.textContent = v; b.dataset.v = v;
+    b.onclick = () => { cur().rating = v; cur().skipped = false; renderControls(); };
+    $("scale").appendChild(b);
+  }
+  for (const b of $("heard").querySelectorAll("button")) {
+    b.onclick = () => { cur().heard = b.dataset.v === "yes"; renderControls(); };
+  }
+})();
+
+function cur() {
+  const s = state.order[state.i];
+  if (!state.answers[s.id]) state.answers[s.id] = { rating: null, heard: null, skipped: false };
+  return state.answers[s.id];
+}
+function nRated() { return Object.values(state.answers).filter(a => a.rating && !a.skipped).length; }
+
+function renderSong() {
+  const s = state.order[state.i];
+  $("songTitle").textContent = s.title;
+  $("songArtist").textContent = s.artist;
+  const box = $("embedBox");
+  if (s.spotify) {
+    box.innerHTML = `<iframe class="embed" src="https://open.spotify.com/embed/track/${encodeURIComponent(s.spotify)}?utm_source=generator&theme=0"
+      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Spotify player"></iframe>`;
+  } else {
+    box.innerHTML = `<div class="embed-missing">No Spotify track set for this song yet.<br>Add its track ID in the SONGS list.</div>`;
+  }
+  $("counter").textContent = `Song ${state.i + 1} of ${state.order.length}`;
+  $("bar").style.width = `${(state.i / state.order.length) * 100}%`;
+  $("backBtn").disabled = state.i === 0;
+  renderControls();
+}
+
+function renderControls() {
+  const a = cur();
+  for (const b of $("scale").children) b.classList.toggle("on", Number(b.dataset.v) === a.rating);
+  for (const b of $("heard").children) b.classList.toggle("on", a.heard !== null && (b.dataset.v === "yes") === a.heard);
+  $("nextBtn").disabled = !(a.rating && a.heard !== null);
+  $("nextBtn").textContent = state.i === state.order.length - 1 ? "See my result" : "Next";
+  const r = nRated();
+  $("finishEarlyBtn").classList.toggle("hidden", r < CONFIG.MIN_RATINGS || state.i === state.order.length - 1);
+  const skipped = Object.values(state.answers).filter(a => a.skipped).length;
+  $("skipCount").textContent = skipped ? `${skipped} skipped` : "";
+}
+
+function advance() {
+  if (state.i < state.order.length - 1) { state.i++; renderSong(); window.scrollTo(0, 0); }
+  else finish();
+}
+$("nextBtn").onclick = advance;
+$("skipBtn").onclick = () => { const a = cur(); a.skipped = true; a.rating = null; advance(); };
+$("backBtn").onclick = () => { if (state.i > 0) { state.i--; renderSong(); } };
+$("finishEarlyBtn").onclick = finish;
+
+/* ---------- the math ---------- */
+// Least-squares fit of y = a x^2 + b x + c. Solves the 3x3 normal equations by Gaussian elimination.
+function fitQuadratic(xs, ys) {
+  const n = xs.length; if (n < 3) return null;
+  const S = (f) => xs.reduce((acc, x, k) => acc + f(x, ys[k]), 0);
+  const M = [
+    [S(x => x ** 4), S(x => x ** 3), S(x => x * x), S((x, y) => x * x * y)],
+    [S(x => x ** 3), S(x => x * x), S(x => x),      S((x, y) => x * y)],
+    [S(x => x * x),  S(x => x),     n,              S((x, y) => y)],
+  ];
+  for (let c = 0; c < 3; c++) {
+    let p = c; for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    if (Math.abs(M[c][c]) < 1e-12) return null;
+    for (let r = 0; r < 3; r++) if (r !== c) {
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k < 4; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  const a = M[0][3] / M[0][0], b = M[1][3] / M[1][1], c = M[2][3] / M[2][2];
+  const mean = ys.reduce((p, q) => p + q, 0) / n;
+  const ssTot = ys.reduce((p, y) => p + (y - mean) ** 2, 0);
+  const ssRes = xs.reduce((p, x, k) => p + (ys[k] - (a * x * x + b * x + c)) ** 2, 0);
+  return { a, b, c, r2: ssTot > 0 ? 1 - ssRes / ssTot : 0 };
+}
+
+function pearson(xs, ys) {
+  const n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let k = 0; k < n; k++) { const dx = xs[k] - mx, dy = ys[k] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0;
+}
+
+// Weighted mean where higher-rated songs count more (weight = rating - 1, so a 1 counts for nothing).
+function weightedMean(vals, ratings) {
+  let num = 0, den = 0;
+  vals.forEach((v, k) => { if (v == null) return; const w = Math.max(0, ratings[k] - 1); num += w * v; den += w; });
+  return den > 0 ? num / den : null;
+}
+
+function analyse() {
+  const rated = state.order.filter(s => { const a = state.answers[s.id]; return a && a.rating && !a.skipped; });
+  const xs = rated.map(s => s.entropy);
+  const ys = rated.map(s => state.answers[s.id].rating);
+  const fit = fitQuadratic(xs, ys);
+  const lo = Math.min(...xs), hi = Math.max(...xs);
+  const allSame = ys.every(y => y === ys[0]);
+
+  let peak = null, shape = "flat";
+  if (!allSame && fit) {
+    const vertex = fit.a !== 0 ? -fit.b / (2 * fit.a) : null;
+    if (fit.a < 0 && vertex !== null && vertex > lo && vertex < hi) { peak = vertex; shape = "hill"; }
+    else if (fit.a > 0 && vertex !== null && vertex > lo && vertex < hi) shape = "valley";
+    else shape = pearson(xs, ys) > 0 ? "rising" : "falling";
+  }
+  const wm = allSame ? (lo + hi) / 2 : weightedMean(xs, ys);
+  const fav = peak !== null ? peak : wm;
+  const score = Math.round(100 * Math.min(1, Math.max(0, (fav - E_MIN) / (E_MAX - E_MIN || 1))));
+  const beta = weightedMean(rated.map(s => s.beta), ys);
+  return { rated, xs, ys, fit, peak, fav, score, shape, beta, r: pearson(xs, ys) };
+}
+
+function profileFor(res) {
+  const s = res.score;
+  if (res.shape === "valley") return { name: "The Contrarian", color: "#c77dff",
+    blurb: "You like the extremes: very simple songs and very wild ones, but not much in between. That's rare, and it's the opposite of the classic sweet-spot theory." };
+  if (s < 25) return { name: "The Comfort Seeker", color: "#4cc9f0",
+    blurb: "You love music you can predict. Repetition, hooks that come back, melodies that resolve where you expect. Your brain enjoys being right." };
+  if (s < 42) return { name: "The Groove Keeper", color: "#72d6c9",
+    blurb: "You like a solid, predictable base with a little twist now and then. Familiar enough to sing along, surprising enough to stay awake." };
+  if (s <= 58) return { name: "The Sweet Spotter", color: "#b5e48c",
+    blurb: "You sit right where the theory says most people should: not too predictable, not too random. Your favourites balance pattern and surprise." };
+  if (s <= 75) return { name: "The Adventurer", color: "#f9c74f",
+    blurb: "You get bored when songs play it safe. You like melodies that take turns you didn't see coming, as long as they still hold together." };
+  return { name: "The Chaos Chaser", color: "#f72585",
+    blurb: "The less predictable, the better. You love music that keeps you guessing on every note. Most people find this level of surprise too much." };
+}
+
+/* ---------- results ---------- */
+function finish() {
+  if (nRated() < CONFIG.MIN_RATINGS) {
+    toast(`Rate at least ${CONFIG.MIN_RATINGS} songs to get a result`);
+    if (state.i < state.order.length - 1) return;
+    // Ran out of songs: let them rate skipped ones again.
+    const firstSkipped = state.order.findIndex(s => state.answers[s.id]?.skipped);
+    if (firstSkipped >= 0) { state.i = firstSkipped; renderSong(); }
+    return;
+  }
+  const res = analyse();
+  const prof = profileFor(res);
+  state.result = { res, prof };
+
+  $("profileName").textContent = prof.name;
+  $("profileName").style.color = prof.color;
+  $("profileBlurb").textContent = prof.blurb;
+  $("pin").style.left = `${res.score}%`;
+  $("statScore").textContent = res.score;
+  $("statBits").textContent = res.fav.toFixed(2);
+  const shapeText = { hill: "∩ Hill", valley: "∪ Valley", rising: "↗ Rising", falling: "↘ Falling", flat: "— Flat" };
+  $("statShape").textContent = shapeText[res.shape];
+  $("statShapeK").textContent = res.shape === "hill"
+    ? "Shape of your taste curve: you have a sweet spot!"
+    : "Shape of your taste curve (a ∩ hill would mean a sweet spot)";
+  $("statBeta").textContent = res.beta == null ? "–" : res.beta.toFixed(2);
+
+  drawChart($("chart"), res, prof, false);
+  makeShareCard(res, prof);
+  submit(res, prof);
+  show("result");
+}
+
+function drawChart(cv, res, prof, compact) {
+  const ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const pad = { l: compact ? 40 : 90, r: 30, t: 30, b: compact ? 40 : 90 };
+  ctx.clearRect(0, 0, W, H);
+  if (!compact) { ctx.fillStyle = "#21242d"; ctx.fillRect(0, 0, W, H); }
+  const x0 = E_MIN - 0.1 * (E_MAX - E_MIN), x1 = E_MAX + 0.1 * (E_MAX - E_MIN);
+  const X = (x) => pad.l + (x - x0) / (x1 - x0) * (W - pad.l - pad.r);
+  const Y = (y) => H - pad.b - (y - 0.5) / (10.5 - 0.5) * (H - pad.t - pad.b);
+
+  // background gradient band along the x-axis
+  const g = ctx.createLinearGradient(pad.l, 0, W - pad.r, 0);
+  g.addColorStop(0, "rgba(76,201,240,0.10)"); g.addColorStop(0.5, "rgba(181,228,140,0.10)"); g.addColorStop(1, "rgba(247,37,133,0.10)");
+  ctx.fillStyle = g; ctx.fillRect(pad.l, pad.t, W - pad.l - pad.r, H - pad.t - pad.b);
+
+  // grid
+  ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 2;
+  for (let y = 1; y <= 10; y += 3) { ctx.beginPath(); ctx.moveTo(pad.l, Y(y)); ctx.lineTo(W - pad.r, Y(y)); ctx.stroke(); }
+  if (!compact) {
+    ctx.fillStyle = "#9aa0ad"; ctx.font = "26px -apple-system, Segoe UI, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (let y = 1; y <= 10; y += 3) ctx.fillText(y, pad.l - 14, Y(y));
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    const step = (E_MAX - E_MIN) > 2 ? 1 : 0.5;
+    for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) ctx.fillText(x.toFixed(step < 1 ? 1 : 0), X(x), H - pad.b + 12);
+    ctx.fillText("Surprise (bits per note) →", (pad.l + W - pad.r) / 2, H - 40);
+    ctx.save(); ctx.translate(28, (pad.t + H - pad.b) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText("Your rating", 0, 0); ctx.restore();
+  }
+
+  // fitted parabola
+  if (res.fit && res.shape !== "flat") {
+    ctx.strokeStyle = prof.color; ctx.lineWidth = compact ? 6 : 5; ctx.beginPath();
+    const lo = Math.min(...res.xs), hi = Math.max(...res.xs);
+    for (let k = 0; k <= 100; k++) {
+      const x = lo + (hi - lo) * k / 100;
+      const y = Math.max(0.5, Math.min(10.5, res.fit.a * x * x + res.fit.b * x + res.fit.c));
+      k ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y));
+    }
+    ctx.stroke();
+  }
+  // favourite marker
+  ctx.setLineDash([10, 10]); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(X(res.fav), pad.t); ctx.lineTo(X(res.fav), H - pad.b); ctx.stroke(); ctx.setLineDash([]);
+  // dots
+  res.xs.forEach((x, k) => {
+    ctx.beginPath(); ctx.arc(X(x), Y(res.ys[k]), compact ? 12 : 11, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#0e0f13"; ctx.stroke();
+  });
+}
+
+function wrapText(ctx, text, x, y, maxW, lh) {
+  const words = text.split(" "); let line = "";
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); line = w; y += lh; } else line = test;
+  }
+  ctx.fillText(line, x, y); return y + lh;
+}
+
+function makeShareCard(res, prof) {
+  const cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350;
+  const ctx = cv.getContext("2d");
+  const bg = ctx.createLinearGradient(0, 0, 1080, 1350);
+  bg.addColorStop(0, "#14151c"); bg.addColorStop(1, "#22172e");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1350);
+
+  const F = "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#9aa0ad"; ctx.font = `500 40px ${F}`; ctx.fillText("MY SURPRISE PROFILE", 80, 140);
+  ctx.fillStyle = prof.color; ctx.font = `800 96px ${F}`;
+  let y = wrapText(ctx, prof.name, 80, 260, 920, 104);
+
+  // score + bits
+  ctx.fillStyle = "#ffffff"; ctx.font = `800 170px ${F}`; ctx.fillText(String(res.score), 80, y + 150);
+  const sw = ctx.measureText(String(res.score)).width;
+  ctx.fillStyle = "#9aa0ad"; ctx.font = `500 38px ${F}`;
+  ctx.fillText("/ 100 surprise", 80 + sw + 24, y + 100);
+  ctx.fillText(`${res.fav.toFixed(2)} bits per note`, 80 + sw + 24, y + 150);
+  y += 220;
+
+  // meter
+  const mg = ctx.createLinearGradient(80, 0, 1000, 0);
+  mg.addColorStop(0, "#4cc9f0"); mg.addColorStop(0.5, "#b5e48c"); mg.addColorStop(1, "#f72585");
+  ctx.fillStyle = mg; roundRect(ctx, 80, y, 920, 34, 17); ctx.fill();
+  const px = 80 + 920 * res.score / 100;
+  ctx.fillStyle = "#ffffff"; roundRect(ctx, px - 7, y - 16, 14, 66, 7); ctx.fill();
+  ctx.fillStyle = "#9aa0ad"; ctx.font = `500 30px ${F}`;
+  ctx.textAlign = "left"; ctx.fillText("Predictable", 80, y + 90);
+  ctx.textAlign = "center"; ctx.fillText("Sweet spot", 540, y + 90);
+  ctx.textAlign = "right"; ctx.fillText("Chaotic", 1000, y + 90);
+  y += 140;
+
+  // mini chart
+  const mc = document.createElement("canvas"); mc.width = 920; mc.height = 1180 - y;
+  drawChart(mc, res, prof, true);
+  ctx.fillStyle = "rgba(255,255,255,0.04)"; roundRect(ctx, 80, y, 920, mc.height, 24); ctx.fill();
+  ctx.drawImage(mc, 80, y);
+
+  ctx.textAlign = "center"; ctx.fillStyle = "#ffffff"; ctx.font = `650 40px ${F}`;
+  ctx.fillText("What's yours?", 540, 1255);
+  ctx.fillStyle = "#9aa0ad"; ctx.font = `500 30px ${F}`;
+  ctx.fillText(location.host ? location.host + location.pathname.replace(/index\.html$/, "") : CONFIG.SITE_NAME, 540, 1305);
+
+  state.cardCanvas = cv;
+  $("shareImg").src = cv.toDataURL("image/png");
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function challengeLink() {
+  const { res, prof } = state.result;
+  const u = new URL(location.href); u.search = "";
+  u.searchParams.set("p", prof.name); u.searchParams.set("s", res.score);
+  return u.toString();
+}
+
+$("shareBtn").onclick = async () => {
+  const { res, prof } = state.result;
+  const text = `I'm ${prof.name} (${res.score}/100 surprise). What's your Surprise Profile?`;
+  const blob = await new Promise(r => state.cardCanvas.toBlob(r, "image/png"));
+  const file = new File([blob], "surprise-profile.png", { type: "image/png" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], text: text + " " + challengeLink() });
+    } else if (navigator.share) {
+      await navigator.share({ title: "My Surprise Profile", text, url: challengeLink() });
+    } else {
+      await navigator.clipboard.writeText(text + " " + challengeLink()); toast("Link copied");
+    }
+  } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work here. Try Save image."); }
+};
+$("saveBtn").onclick = () => {
+  const a = document.createElement("a"); a.href = state.cardCanvas.toDataURL("image/png");
+  a.download = "surprise-profile.png"; document.body.appendChild(a); a.click(); a.remove();
+};
+$("copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText(challengeLink()); toast("Challenge link copied"); }
+  catch { prompt("Copy this link:", challengeLink()); }
+};
+
+/* ---------- data ---------- */
+function payload(res, prof) {
+  return {
+    session: state.session, started: state.started, finished: new Date().toISOString(),
+    about: state.about,
+    ratings: state.order.map((s, k) => {
+      const a = state.answers[s.id] || {};
+      return { song: s.id, title: s.title, position: k + 1, rating: a.skipped ? null : (a.rating ?? null),
+               heard: a.heard ?? null, skipped: !!a.skipped, entropy: s.entropy, beta: s.beta };
+    }),
+    result: { profile: prof.name, score: res.score, favBits: +res.fav.toFixed(3), shape: res.shape,
+              a: res.fit ? +res.fit.a.toFixed(4) : null, r2: res.fit ? +res.fit.r2.toFixed(3) : null },
+    userAgentMobile: /Mobi/i.test(navigator.userAgent),
+  };
+}
+async function submit(res, prof) {
+  const st = $("submitStatus");
+  if (!CONFIG.SUBMIT_URL) { st.textContent = "Your ratings stay on this device. Nothing was sent anywhere."; return; }
+  if (!state.consent) { st.textContent = "You chose not to share your ratings, so nothing was sent."; return; }
+  if (state.submitted) return;
+  try {
+    await fetch(CONFIG.SUBMIT_URL, { method: "POST", mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload(res, prof)) });
+    state.submitted = true;
+    st.textContent = "Thanks! Your anonymous ratings were sent to the research project.";
+  } catch { st.textContent = "Couldn't send your ratings (no connection?). You can download them below instead."; }
+}
+$("downloadBtn").onclick = () => {
+  const { res, prof } = state.result;
+  const blob = new Blob([JSON.stringify(payload(res, prof), null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "my-ratings.json";
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+$("againBtn").onclick = () => { show("intro"); };
+</script>
+</body>
+</html>
